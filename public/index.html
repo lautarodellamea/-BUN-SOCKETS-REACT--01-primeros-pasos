@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Client</title>
+
+  <link rel="icon" href="./favicon.ico">
+</head>
+<body>
+  <h1>Hola desde mi servidor Bun</h1>
+  <p id="status">Connecting...</p>
+
+  <button id="btn-disconnect" style="display: none;">Disconnect</button>
+  <button id="btn-connect" style="display: none;">Connect</button>
+
+  <form id="message-form" style="display: none;">
+    <h1>Messages</h1>
+    <input type="text" id="input-message" placeholder="Message">
+    <button id="btn-send" type="submit">Send</button>
+  </form>
+
+  <ul id="messages"></ul>
+
+  <script type="module">
+
+    // Crear cookies (para seguridad) - ahora es todo generico, pero todo esto lo podriamos obtener con el jwt
+    const session = {
+      id: 1,
+      sessionId: "1234567890",
+    }
+    const jwtToken = 'MiToken-JWT'
+    document.cookie = `session=${JSON.stringify(session)}`;
+    document.cookie = `X-Token=${jwtToken}`;
+
+
+    let socket;
+
+    const status = document.getElementById("status");
+
+    const btnDisconnect = document.getElementById("btn-disconnect");
+    const btnConnect = document.getElementById("btn-connect");
+    
+    const messageForm = document.getElementById("message-form");
+    const messageInput = document.getElementById("input-message");
+    const btnSend = document.getElementById("btn-send");
+    
+    const messages = document.getElementById("messages");
+
+    const createWebSocket = () => {
+
+      const channelId = "mi-canal-personalizado"
+
+    //  const socket = new WebSocket("ws://localhost:3100");
+     const socket = new WebSocket(`ws://localhost:3100?channelId=${channelId}`);
+    //  En la creacion de un nuevo websocket automaticamente ya viajan las cookies
+
+      socket.onopen = () => {
+        console.log('WebSocket conectado');
+
+        status.textContent = 'Connected';
+        messageForm.style.display = 'block';
+        btnConnect.style.display = 'none';
+        btnDisconnect.style.display = 'block';
+      }
+
+      socket.onclose = (event) => {
+        console.log('WebSocket desconectado', event);
+
+        status.textContent = 'Desconectado';
+        messageForm.style.display = 'none';
+        btnConnect.style.display = 'block';
+        btnDisconnect.style.display = 'none';
+      }
+      
+      socket.onerror = (event) => {
+        console.log('WebSocket error', event);
+        
+        status.textContent = 'Desconectado';
+        messageForm.style.display = 'none';
+        btnConnect.style.display = 'block';
+        btnDisconnect.style.display = 'none';
+      }
+
+      socket.onmessage = (event) => {
+        console.log({event});
+        console.log('WebSocket message', event.data);
+        messages.innerHTML += `<li>${event.data}</li>`;
+      }
+
+      return socket;
+    }
+    
+
+    socket = createWebSocket();
+    
+    btnDisconnect.addEventListener('click', () => {
+      if(socket.readyState !== WebSocket.OPEN) return;
+      socket.close();
+
+      status.textContent = 'Disconnected';
+      btnConnect.style.display = 'block';
+      btnDisconnect.style.display = 'none';
+    });
+
+    btnConnect.addEventListener('click', () => {
+      // para no conectar si ya esta conectado, esto tenemos que manejarlo manualmento porque la implementacion nativa es mas rudimentaria
+      if(socket.readyState === WebSocket.OPEN) return;
+      
+      socket = createWebSocket();
+
+      status.textContent = 'Connecting...';
+      btnConnect.style.display = 'none';
+      btnDisconnect.style.display = 'block';
+      messageForm.style.display = 'block';
+    });
+  
+    messageForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      if(!messageInput.value.trim() && messageInput.value.length === 0) return;
+
+      socket.send(messageInput.value.trim());
+      showMessage(messageInput.value.trim()); // esto es para que le aparezca tambien al que lo envio/ podriamos usar el send en el index.ts si quisieramos, pero es mas eficiente esto que hicimos en el index.html
+      messageInput.value = '';
+    });
+  
+
+    const showMessage = (message) => {
+      const li = document.createElement('li');
+      li.textContent = message;
+      messages.appendChild(li);
+    }
+
+  </script>
+</body>
+</html>
